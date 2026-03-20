@@ -26,7 +26,12 @@ function initSocket() {
 
     socket.on('SYNC_STATE', (db) => {
       console.log('🔄 State sync from server');
-      if (db.users) Users = db.users;
+      if (db.users) {
+        Users = db.users;
+        // Sync Students array for backward compatibility across other JS files
+        const newStudents = Users.filter(u => u.role === 'student');
+        Students.splice(0, Students.length, ...newStudents);
+      }
       if (db.gatePasses) GatePasses.splice(0, GatePasses.length, ...db.gatePasses);
       if (db.logs) EntryExitLogs.splice(0, EntryExitLogs.length, ...db.logs);
       if (db.messBookings) {
@@ -106,7 +111,11 @@ function handleLogin(e) {
   console.log('Current local Users count:', Users.length);
 
   // 1. Try to find user in the live synced list
-  let user = Users.find(u => u.username === userInp && u.password === passInp);
+  let user = Users.find(u => {
+    const dbUser = (u.username || '').toLowerCase();
+    const dbId = (u.id || '').toLowerCase();
+    return (dbUser === userInp || dbId === userInp) && u.password === passInp;
+  });
   
   // 2. Fallback for Demo/Offline mode (check all RoleUsers from data.js)
   if (!user && Users.length === 0) {

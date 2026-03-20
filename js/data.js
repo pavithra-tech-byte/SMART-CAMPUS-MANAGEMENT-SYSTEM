@@ -9,7 +9,7 @@ const AppState = {
 };
 
 // Mock student data
-const Students = [
+let Students = [
   { id: 'S001', name: 'Arjun Sharma', room: 'A-101', year: '3rd Year', branch: 'CSE', phone: '9876543210', status: 'inside', avatar: 'A' },
   { id: 'S002', name: 'Priya Patel', room: 'B-205', year: '2nd Year', branch: 'ECE', phone: '9876543211', status: 'outside', avatar: 'P' },
   { id: 'S003', name: 'Rahul Gupta', room: 'C-312', year: '4th Year', branch: 'ME', phone: '9876543212', status: 'inside', avatar: 'R' },

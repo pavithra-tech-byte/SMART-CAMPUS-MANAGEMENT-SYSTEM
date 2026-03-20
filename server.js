@@ -122,6 +122,7 @@ io.on('connection', (socket) => {
     db.users.push(newUser);
     saveDB();
     io.emit('USER_ADDED', newUser);
+    io.emit('SYNC_STATE', db); // Added sync broadcast
   });
 
   socket.on('UPDATE_USER', (updatedUser) => {
@@ -130,6 +131,7 @@ io.on('connection', (socket) => {
       db.users[idx] = { ...db.users[idx], ...updatedUser };
       saveDB();
       io.emit('USER_UPDATED', db.users[idx]);
+      io.emit('SYNC_STATE', db); // Added sync broadcast
     }
   });
 
@@ -137,6 +139,7 @@ io.on('connection', (socket) => {
     db.users = db.users.filter(u => u.id !== userId);
     saveDB();
     io.emit('USER_DELETED', userId);
+    io.emit('SYNC_STATE', db); // Added sync broadcast
   });
 
   socket.on('disconnect', () => {

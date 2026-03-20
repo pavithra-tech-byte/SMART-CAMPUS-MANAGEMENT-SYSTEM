@@ -50,13 +50,6 @@
       "password": "vishsv03",
       "id": "sv03",
       "role": "student"
-    },
-    {
-      "name": "vishwajith",
-      "username": "vishsv03",
-      "password": "vishsv03",
-      "id": "sv03",
-      "role": "student"
     }
   ],
   "gatePasses": [],
