@@ -210,10 +210,20 @@ function renderStudentsPage() {
 function approvePass(passId) {
   const pass = GatePasses.find(p => p.id === passId);
   if (!pass) return;
-  pass.status = 'approved';
-  pass.wardenNote = 'Approved. Have a safe trip.';
-  const student = Students.find(s => s.id === pass.studentId);
-  if (student) student.status = 'outside';
+  
+  const updateData = {
+    id: passId,
+    status: 'approved',
+    wardenNote: 'Approved. Have a safe trip.'
+  };
+
+  if (socket) {
+    socket.emit('UPDATE_PASS_STATUS', updateData);
+  } else {
+    pass.status = 'approved';
+    pass.wardenNote = updateData.wardenNote;
+  }
+
   showToast(`Gate pass ${passId} approved!`, 'success');
   navigateTo(AppState.currentPage);
 }
@@ -242,8 +252,20 @@ function confirmReject(passId) {
   const pass = GatePasses.find(p => p.id === passId);
   const reason = document.getElementById('reject-reason').value || 'No reason provided.';
   if (!pass) return;
-  pass.status = 'rejected';
-  pass.wardenNote = reason;
+
+  const updateData = {
+    id: passId,
+    status: 'rejected',
+    wardenNote: reason
+  };
+
+  if (socket) {
+    socket.emit('UPDATE_PASS_STATUS', updateData);
+  } else {
+    pass.status = 'rejected';
+    pass.wardenNote = reason;
+  }
+
   closeModal();
   showToast(`Gate pass ${passId} rejected.`, 'error');
   navigateTo(AppState.currentPage);

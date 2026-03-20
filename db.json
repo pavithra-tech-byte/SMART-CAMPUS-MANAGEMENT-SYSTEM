@@ -1,0 +1,65 @@
+{
+  "users": [
+    {
+      "id": "S001",
+      "username": "student1",
+      "password": "password",
+      "name": "Arjun Sharma",
+      "role": "student",
+      "room": "101"
+    },
+    {
+      "id": "W001",
+      "username": "warden1",
+      "password": "password",
+      "name": "Dr. Ramesh Rao",
+      "role": "warden"
+    },
+    {
+      "id": "SEC01",
+      "username": "security1",
+      "password": "password",
+      "name": "Duty Guard #1",
+      "role": "security"
+    },
+    {
+      "id": "M001",
+      "username": "mess1",
+      "password": "password",
+      "name": "Chef Mohan",
+      "role": "mess"
+    },
+    {
+      "id": "ADM01",
+      "username": "admin",
+      "password": "password",
+      "name": "System Admin",
+      "role": "admin"
+    },
+    {
+      "id": "S051",
+      "username": "rohan101",
+      "password": "rohan@123",
+      "name": "Rohan Gupta",
+      "role": "student",
+      "room": "202"
+    },
+    {
+      "name": "vishwajith",
+      "username": "vishsv03",
+      "password": "vishsv03",
+      "id": "sv03",
+      "role": "student"
+    },
+    {
+      "name": "vishwajith",
+      "username": "vishsv03",
+      "password": "vishsv03",
+      "id": "sv03",
+      "role": "student"
+    }
+  ],
+  "gatePasses": [],
+  "logs": [],
+  "messBookings": {}
+}

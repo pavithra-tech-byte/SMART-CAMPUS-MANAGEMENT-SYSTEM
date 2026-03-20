@@ -243,13 +243,22 @@ function simulateSimple() {
 
 function recordScan(studentId, passId, type) {
   const student = Students.find(s => s.id === studentId);
-  if (student) student.status = type === 'entry' ? 'inside' : 'outside';
   const newLog = {
-    id: `L${String(EntryExitLogs.length + 1).padStart(3,'0')}`,
+    id: `L${Date.now().toString().slice(-4)}`,
     studentId, studentName: student ? student.name : 'Unknown',
-    passId, time: new Date().toLocaleString('en-IN'), type, guard: 'Security Guard'
+    passId, 
+    time: new Date().toLocaleString('en-IN'), 
+    type, 
+    guard: 'Security Guard'
   };
-  EntryExitLogs.unshift(newLog);
+
+  if (socket) {
+    socket.emit('SECURITY_LOG', newLog);
+  } else {
+    if (student) student.status = type === 'entry' ? 'inside' : 'outside';
+    EntryExitLogs.unshift(newLog);
+  }
+
   showToast(`${type === 'entry' ? 'Entry' : 'Exit'} recorded for ${student ? student.name : studentId}!`, 'success');
   navigateTo('scanner');
 }

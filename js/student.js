@@ -134,9 +134,16 @@ function renderStudentDashboard() {
 function quickToggleMeal(meal, studentId) {
   const booking = MessBookings[studentId] || {};
   const cur = booking[meal] || 'pending';
-  booking[meal] = cur === 'booked' ? 'skipped' : 'booked';
+  const newStatus = cur === 'booked' ? 'skipped' : 'booked';
+  
+  // Real-time emit
+  if (socket) {
+    socket.emit('TOGGLE_MESS_BOOKING', { studentId, meal, status: newStatus });
+  }
+
   MessBookings[studentId] = booking;
-  showToast(`${MessSchedule[meal].name} ${booking[meal] === 'booked' ? 'booked' : 'cancelled'}!`, booking[meal] === 'booked' ? 'success' : 'info');
+  booking[meal] = newStatus; // Optimistic update
+  showToast(`${MessSchedule[meal].name} ${newStatus === 'booked' ? 'booked' : 'cancelled'}!`, newStatus === 'booked' ? 'success' : 'info');
   renderStudentDashboard();
 }
 
@@ -227,14 +234,21 @@ function submitGatePass(e) {
   const to = document.getElementById('gp-to').value;
   const type = document.getElementById('gp-type').value;
   const student = Students.find(s => s.id === AppState.currentUser.id) || Students[0];
+  
   const newPass = {
-    id: `GP${String(GatePasses.length + 1).padStart(3,'0')}`,
+    id: `GP${String(Date.now()).slice(-4)}`, // More unique ID
     studentId: student.id, studentName: student.name,
     reason, destination: dest, from, to, type,
     status: 'pending', wardenNote: '', createdAt: new Date().toISOString().split('T')[0],
-    exitTime: '', entryTime: '', qrCode: `GP${GatePasses.length+1}-${student.id}-SECURE`
+    exitTime: '', entryTime: '', qrCode: `GP-${student.id}-${Date.now()}`
   };
-  GatePasses.push(newPass);
+
+  if (socket) {
+    socket.emit('GATE_PASS_REQUEST', newPass);
+  } else {
+    GatePasses.push(newPass);
+  }
+
   showToast('Gate pass request submitted! Awaiting warden approval.', 'success');
   renderGatePassPage();
 }
@@ -431,9 +445,16 @@ function renderMessBooking() {
 
 function toggleMealBooking(meal, studentId) {
   const booking = MessBookings[studentId] || {};
-  booking[meal] = booking[meal] === 'booked' ? 'skipped' : 'booked';
+  const status = booking[meal] || 'pending';
+  const newStatus = status === 'booked' ? 'skipped' : 'booked';
+
+  if (socket) {
+    socket.emit('TOGGLE_MESS_BOOKING', { studentId, meal, status: newStatus });
+  }
+
+  booking[meal] = newStatus;
   MessBookings[studentId] = booking;
-  showToast(`${MessSchedule[meal].name} ${booking[meal] === 'booked' ? 'booked' : 'cancelled'}!`, booking[meal] === 'booked' ? 'success' : 'info');
+  showToast(`${MessSchedule[meal].name} ${newStatus === 'booked' ? 'booked' : 'cancelled'}!`, newStatus === 'booked' ? 'success' : 'info');
   renderMessBooking();
 }
 
@@ -467,6 +488,73 @@ function renderMessMenu() {
       </table></div>
     </div>
   `;
+}
+
+function renderFeedback() {
+  const content = document.getElementById('page-content');
+  content.innerHTML = `
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><span class="card-title">💬 Share Your Experience</span></div>
+        <div class="alert alert-info">Tell us what you think! Your feedback helps us build a better campus experience.</div>
+        <form onsubmit="submitTestimony(event)">
+          <div class="input-group">
+            <label>Overall Rating</label>
+            <div style="display:flex;gap:15px;margin:10px 0" id="rating-stars">
+              ${[1,2,3,4,5].map(i => `<span style="font-size:28px;cursor:pointer;color:var(--text-muted)" onclick="setRating(${i},this)">⭐</span>`).join('')}
+            </div>
+            <input type="hidden" id="feedback-rating" value="0" />
+          </div>
+          <div class="input-group">
+            <label>Feedback Topic</label>
+            <select id="feedback-topic">
+              <option value="Hostel Life">Hostel Life</option>
+              <option value="Gate Pass System">Gate Pass System</option>
+              <option value="Mess Quality">Mess Quality</option>
+              <option value="Security">Security</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Your Comments / Testimony</label>
+            <textarea id="feedback-comment" placeholder="Tell us about your experience..." rows="5" required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%">Submit Feedback ✨</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">📣 Recent Community Feedback</span></div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          ${[
+            { name: 'Arjun', rating: 5, text: 'The new gate pass system is so smooth!' },
+            { name: 'Priya', rating: 4, text: 'Love the meal booking feature.' },
+            { name: 'Sunny', rating: 5, text: 'Security team is very helpful.' }
+          ].map(f => `<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+              <strong>${f.name}</strong>
+              <div style="font-size:12px">${'⭐'.repeat(f.rating)}</div>
+            </div>
+            <p style="font-size:13px;color:var(--text-secondary);font-style:italic">"${f.text}"</p>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function setRating(val) {
+  const stars = document.getElementById('rating-stars').querySelectorAll('span');
+  document.getElementById('feedback-rating').value = val;
+  stars.forEach((s, i) => { s.style.color = i < val ? 'var(--accent-orange)' : 'var(--text-muted)'; });
+}
+
+function submitTestimony(e) {
+  e.preventDefault();
+  const r = document.getElementById('feedback-rating').value;
+  if (r === "0") { showToast('Please select a rating!', 'warning'); return; }
+  showToast('Thank you for your testimony!', 'success');
+  e.target.reset();
+  setRating(0);
 }
 
 function getGreeting() {
