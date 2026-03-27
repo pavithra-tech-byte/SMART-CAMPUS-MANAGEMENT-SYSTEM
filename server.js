@@ -31,7 +31,12 @@ let db = {
   ],
   gatePasses: [],
   logs: [],
-  messBookings: {}
+  messBookings: {},
+  messMenu: {
+    breakfast: { name: 'Breakfast', time: '07:00 - 09:00', emoji: '🍳', items: ['Idli Sambar', 'Bread Butter', 'Corn Flakes', 'Boiled Eggs', 'Tea/Coffee', 'Fruit'] },
+    lunch:     { name: 'Lunch',     time: '12:00 - 14:30', emoji: '🍛', items: ['Rice', 'Dal Makhani', 'Sabzi', 'Roti', 'Salad', 'Buttermilk'] },
+    dinner:    { name: 'Dinner',    time: '19:00 - 21:30', emoji: '🍽️', items: ['Rice', 'Rajma', 'Paneer Butter Masala', 'Roti', 'Kheer', 'Pickle'] }
+  }
 };
 
 // Persistence Logic
@@ -112,6 +117,13 @@ io.on('connection', (socket) => {
       if (log.type === 'exit') pass.exitTime = log.time;
       if (log.type === 'entry') pass.entryTime = log.time;
     }
+    
+    // Update student status
+    const student = db.users.find(u => u.id === log.studentId);
+    if (student) {
+      student.status = log.type === 'entry' ? 'inside' : 'outside';
+    }
+
     saveDB();
     io.emit('LOG_ADDED', log);
     io.emit('SYNC_STATE', db); 
@@ -140,6 +152,14 @@ io.on('connection', (socket) => {
     saveDB();
     io.emit('USER_DELETED', userId);
     io.emit('SYNC_STATE', db); // Added sync broadcast
+  });
+
+  // Mess Menu Management
+  socket.on('UPDATE_MENU', (newMenu) => {
+    db.messMenu = newMenu;
+    saveDB();
+    io.emit('MENU_UPDATED', newMenu);
+    io.emit('SYNC_STATE', db);
   });
 
   socket.on('disconnect', () => {

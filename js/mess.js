@@ -288,6 +288,11 @@ function saveMenu(e) {
     const val = document.getElementById(`menu-${key}`).value;
     MessSchedule[key].items = val.split(',').map(s => s.trim());
   });
+  
+  if (socket) {
+    socket.emit('UPDATE_MENU', MessSchedule);
+  }
+  
   showToast('Menu updated successfully!', 'success');
 }
 

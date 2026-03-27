@@ -38,6 +38,10 @@ function initSocket() {
         Object.keys(MessBookings).forEach(k => delete MessBookings[k]);
         Object.assign(MessBookings, db.messBookings);
       }
+      if (db.messMenu) {
+        Object.keys(MessSchedule).forEach(k => delete MessSchedule[k]);
+        Object.assign(MessSchedule, db.messMenu);
+      }
       // Re-render current page if logged in
       if (!document.getElementById('app').classList.contains('hidden')) {
         navigateTo(AppState.currentPage);
@@ -90,6 +94,14 @@ function initSocket() {
       }
     });
 
+    socket.on('MENU_UPDATED', (newMenu) => {
+      Object.keys(MessSchedule).forEach(k => delete MessSchedule[k]);
+      Object.assign(MessSchedule, newMenu);
+      if (AppState.currentPage === 'mess-menu' || AppState.currentPage === 'menu-mgmt') {
+        navigateTo(AppState.currentPage);
+      }
+    });
+
   } catch (err) {
     console.warn('❌ Socket.io failed to initialize. Falling back to local mode.');
   }
@@ -107,30 +119,43 @@ function handleLogin(e) {
   const userInp = document.getElementById('login-user').value.trim().toLowerCase();
   const passInp = document.getElementById('login-pass').value.trim();
 
-  console.log('Attempting login for:', userInp);
-  console.log('Current local Users count:', Users.length);
+  console.log('--- LOGIN ATTEMPT ---');
+  console.log('User Input:', userInp);
+  console.log('Users in local state:', Users.length);
 
-  // 1. Try to find user in the live synced list
+  // 1. Try to find user in the live synced list (Real-time mode)
   let user = Users.find(u => {
     const dbUser = (u.username || '').toLowerCase();
     const dbId = (u.id || '').toLowerCase();
-    return (dbUser === userInp || dbId === userInp) && u.password === passInp;
+    const dbName = (u.name || '').toLowerCase();
+    // Allow login via username, ID, or full name for better UX
+    return (dbUser === userInp || dbId === userInp || dbName === userInp) && u.password === passInp;
   });
   
-  // 2. Fallback for Demo/Offline mode (check all RoleUsers from data.js)
+  // 2. Fallback for Demo/Offline mode
   if (!user && Users.length === 0) {
-    console.log('No live users synced yet. Checking local demo accounts...');
+    console.log('Offline/Local Mode: Checking static credentials...');
+    
+    // Check RoleUsers (Admin, Warden, etc.)
     for (const [role, demoData] of Object.entries(RoleUsers)) {
-      if (userInp === demoData.username && passInp === demoData.password) {
+      if ((userInp === demoData.username.toLowerCase() || userInp === demoData.id.toLowerCase()) && passInp === demoData.password) {
         user = { ...demoData, role };
         break;
       }
+    }
+
+    // Check Students array (for newly added students in local mode)
+    if (!user) {
+      const student = Students.find(s => 
+        (s.username?.toLowerCase() === userInp || s.id?.toLowerCase() === userInp) && s.password === passInp
+      );
+      if (student) user = { ...student, role: 'student' };
     }
   }
 
   if (!user) {
     showToast('Invalid credentials!', 'error');
-    console.warn('Login failed for:', userInp);
+    console.warn('Login failed: User not found or password mismatch.');
     return;
   }
 
@@ -320,6 +345,11 @@ function buildStatCard(icon, iconClass, value, label, change, changeDir, cardCla
 function buildBadge(status) {
   const map = { pending: 'badge-pending', approved: 'badge-approved', rejected: 'badge-rejected', active: 'badge-active', inside: 'badge-in', outside: 'badge-out' };
   return `<span class="badge ${map[status] || 'badge-pending'}">${status}</span>`;
+}
+
+function statusDot(status) {
+  const color = status === 'inside' ? 'var(--accent-green)' : 'var(--accent-red)';
+  return `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:8px;box-shadow:0 0 8px ${color}"></span>`;
 }
 
 function createChart(canvasId, config) {
