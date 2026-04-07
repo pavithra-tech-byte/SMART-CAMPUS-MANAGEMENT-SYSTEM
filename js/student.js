@@ -212,6 +212,18 @@ function renderGatePassPage() {
                 <div style="font-size:12px;color:var(--text-secondary)">📍 ${p.destination}</div>
                 <div style="font-size:12px;color:var(--text-muted);margin-top:4px">📅 ${p.from} → ${p.to} &nbsp;·&nbsp; ${p.type}</div>
                 ${p.wardenNote ? `<div style="margin-top:8px;font-size:12px;color:var(--accent-orange);background:rgba(245,158,11,0.08);padding:8px;border-radius:var(--radius-sm)">💬 ${p.wardenNote}</div>` : ''}
+                ${p.status === 'approved' ? `
+                <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border-color);text-align:center">
+                  <div style="background:white;padding:12px;border-radius:8px;display:inline-block;box-shadow:0 4px 12px rgba(0,0,0,0.1)">
+                    <div id="inlineQR_${p.id}" style="width: 120px; height: 120px; margin: 0 auto;"></div>
+                  </div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:8px;font-weight:600">Scan at Security Gate</div>
+                </div>` : `
+                <div style="margin-top:12px;padding:20px;border-top:1px dashed var(--border-color);background:rgba(255,255,255,0.02);border-radius:0 0 var(--radius-md) var(--radius-md);text-align:center">
+                  <div style="font-size:32px;opacity:0.4;margin-bottom:8px">⏳</div>
+                  <div style="font-size:12px;color:var(--text-muted)">QR Code will be generated here<br/>once the warden approves your request.</div>
+                </div>
+                `}
               </div>
             `).join('')
           }
@@ -224,6 +236,29 @@ function renderGatePassPage() {
   const today = new Date().toISOString().split('T')[0];
   document.getElementById('gp-from').value = today;
   document.getElementById('gp-to').value = today;
+
+  // Generate the inline QR codes for approved passes
+  setTimeout(() => {
+    myPasses.forEach(p => {
+      if (p.status === 'approved') {
+        const container = document.getElementById(`inlineQR_${p.id}`);
+        if (container) {
+          try {
+            container.innerHTML = '';
+            const qrCode = new QRCodeStyling({
+                width: 120, height: 120,
+                type: "canvas",
+                data: p.qrCode,
+                dotsOptions: { color: "#065f46", type: "rounded" },
+                backgroundOptions: { color: "#ffffff" },
+                imageOptions: { crossOrigin: "anonymous", margin: 0 }
+            });
+            qrCode.append(container);
+          } catch(e) { console.error('QR error:', e); }
+        }
+      }
+    });
+  }, 100);
 }
 
 function submitGatePass(e) {
@@ -309,7 +344,7 @@ function renderQRPage() {
       <div class="card" style="text-align:center">
         <div class="card-header"><span class="card-title">📱 Student ID QR</span></div>
         <div class="qr-container">
-          <canvas id="studentQR" class="qr-canvas" width="200" height="200"></canvas>
+          <div id="studentQR" style="width: 200px; height: 200px; background: white; padding: 12px; border-radius: var(--radius-md);"></div>
           <div class="qr-id">${student.id}</div>
           <div class="qr-label">
             <strong style="color:var(--text-primary)">${student.name}</strong><br/>
@@ -329,7 +364,7 @@ function renderQRPage() {
                 ${buildBadge(p.status)}
               </div>
               <div style="text-align:center">
-                <canvas id="passQR${i}" class="qr-canvas" width="160" height="160" style="display:inline-block"></canvas>
+                <div id="passQR${i}" style="width: 160px; height: 160px; margin: 0 auto; background: white; padding: 12px; border-radius: var(--radius-md);"></div>
               </div>
               <div style="margin-top:10px;font-size:12px;color:var(--text-secondary);text-align:center">
                 <div>${p.reason}</div>
@@ -346,15 +381,29 @@ function renderQRPage() {
   // Generate QR codes
   setTimeout(() => {
     try {
-      QRCode.toCanvas(document.getElementById('studentQR'),
-        `CAMPUS-STUDENT:${student.id}:${student.name}:${student.room}`,
-        { width: 200, margin: 1, color: { dark: '#1e3a8a', light: '#ffffff' } });
+      const studentContainer = document.getElementById('studentQR');
+      if (studentContainer) {
+          studentContainer.innerHTML = '';
+          const studentQrGen = new QRCodeStyling({
+            width: 176, height: 176, type: "canvas", // 176 + 24 padding = 200
+            data: `CAMPUS-STUDENT:${student.id}:${student.name}:${student.room}`,
+            dotsOptions: { color: "#1e3a8a", type: "rounded" },
+            backgroundOptions: { color: "#ffffff" }
+          });
+          studentQrGen.append(studentContainer);
+      }
 
       myPasses.forEach((p, i) => {
-        const canvas = document.getElementById(`passQR${i}`);
-        if (canvas) {
-          QRCode.toCanvas(canvas, p.qrCode,
-            { width: 160, margin: 1, color: { dark: '#065f46', light: '#ffffff' } });
+        const container = document.getElementById(`passQR${i}`);
+        if (container) {
+          container.innerHTML = '';
+          const passQrGen = new QRCodeStyling({
+            width: 136, height: 136, type: "canvas",
+            data: p.qrCode,
+            dotsOptions: { color: "#065f46", type: "rounded" },
+            backgroundOptions: { color: "#ffffff" }
+          });
+          passQrGen.append(container);
         }
       });
     } catch(e) { console.error('QR error:', e); }
