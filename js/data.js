@@ -9,7 +9,7 @@ const AppState = {
 };
 
 // Mock student data
-const Students = [
+let Students = [
   { id: 'S001', name: 'Arjun Sharma', room: 'A-101', year: '3rd Year', branch: 'CSE', phone: '9876543210', status: 'inside', avatar: 'A' },
   { id: 'S002', name: 'Priya Patel', room: 'B-205', year: '2nd Year', branch: 'ECE', phone: '9876543211', status: 'outside', avatar: 'P' },
   { id: 'S003', name: 'Rahul Gupta', room: 'C-312', year: '4th Year', branch: 'ME', phone: '9876543212', status: 'inside', avatar: 'R' },
@@ -104,6 +104,7 @@ const NavMenus = {
     { id: 'qr-pass', icon: '📱', label: 'QR Gate Pass', section: '' },
     { id: 'mess-booking', icon: '🍽️', label: 'Mess Booking', section: 'MESS' },
     { id: 'mess-menu', icon: '📅', label: 'Mess Menu', section: '' },
+    { id: 'feedback', icon: '💬', label: 'Feedback & Testimony', section: 'SUPPORT' },
   ],
   warden: [
     { id: 'dashboard', icon: '🏠', label: 'Dashboard', section: 'MAIN' },
@@ -129,7 +130,8 @@ const NavMenus = {
     { id: 'campus-status', icon: '🏫', label: 'Campus Status', section: '' },
     { id: 'pending-admin', icon: '⏳', label: 'Pending Passes', section: '' },
     { id: 'all-students', icon: '👥', label: 'All Students', section: 'MANAGEMENT' },
-    { id: 'mess-stats', icon: '🍽️', label: 'Mess Statistics', section: '' },
+    { id: 'mess-stats', icon: '🍽️', label: 'Mess Stats', section: 'MESS' },
+    { id: 'user-mgmt', icon: '👥', label: 'User Management', section: 'SYSTEM' },
     { id: 'reports', icon: '📊', label: 'Reports', section: '' },
   ],
 };
@@ -144,9 +146,9 @@ const RoleNames = {
 };
 
 const RoleUsers = {
-  student: { name: 'Arjun Sharma', id: 'S001' },
-  warden: { name: 'Dr. R.K. Verma', id: 'W01' },
-  security: { name: 'Kumar Ravi', id: 'SEC01' },
-  mess: { name: 'Chef Mohan', id: 'MESS01' },
-  admin: { name: 'Admin Office', id: 'ADM01' },
+  student: { name: 'Arjun Sharma', id: 'S001', username: 'student1', password: 'password' },
+  warden: { name: 'Dr. R.K. Verma', id: 'W01', username: 'warden1', password: 'password' },
+  security: { name: 'Kumar Ravi', id: 'SEC01', username: 'security1', password: 'password' },
+  mess: { name: 'Chef Mohan', id: 'MESS01', username: 'mess1', password: 'password' },
+  admin: { name: 'Admin Office', id: 'ADM01', username: 'admin', password: 'password' },
 };

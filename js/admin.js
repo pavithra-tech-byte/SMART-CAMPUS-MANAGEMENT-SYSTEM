@@ -426,3 +426,164 @@ function renderReports() {
     </div>
   `;
 }
+function renderUserMgmt() {
+  const content = document.getElementById('page-content');
+  const displayUsers = Users.length > 0 ? Users : [...Object.values(RoleUsers), ...Students];
+  
+  content.innerHTML = `
+    <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <h2 style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700">👥 User Account Management</h2>
+        <p style="color:var(--text-secondary);font-size:13px;margin-top:4px">Manage 50+ student identities, passwords, and roles.</p>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="openAddUserModal()">+ Add New User</button>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper"><table>
+        <thead><tr><th>Profile</th><th>Username</th><th>Password</th><th>Role</th><th>ID</th><th>Actions</th></tr></thead>
+        <tbody id="user-mgmt-list">
+          ${displayUsers.map(u => `
+            <tr>
+              <td><div style="display:flex;align-items:center;gap:8px">
+                <div style="width:30px;height:30px;border-radius:50%;background:var(--grad-primary);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">${(u.avatar || u.name[0] || '?').toUpperCase()}</div>
+                <strong>${u.name || 'Unknown'}</strong>
+              </div></td>
+              <td><code>${u.username || (u.id ? u.id.toLowerCase() : 'N/A')}</code></td>
+              <td><code>••••••••</code></td>
+              <td>${buildBadge(u.role || 'student')}</td>
+              <td><code>${u.id}</code></td>
+              <td style="display:flex;gap:8px">
+                <button class="btn btn-sm btn-outline" style="padding:4px 8px" onclick="openEditUserModal('${u.id}')">✏️ Edit</button>
+                <button class="btn btn-sm btn-outline" style="padding:4px 8px;border-color:var(--accent-red);color:var(--accent-red)" onclick="deleteUser('${u.id}')">🗑️</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table></div>
+    </div>
+  `;
+}
+
+function openAddUserModal() {
+  openModal(`
+    <div class="modal" style="max-width:500px">
+      <div class="modal-header">
+        <span class="modal-title">👤 Add New User</span>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <form onsubmit="handleNewUser(event)">
+        <div class="input-group">
+          <label>Role</label>
+          <select id="new-role" onchange="toggleStudentFields(this.value)">
+            <option value="student">Student</option>
+            <option value="warden">Warden</option>
+            <option value="security">Security</option>
+            <option value="mess">Mess Manager</option>
+            <option value="admin">Administrator</option>
+          </select>
+        </div>
+        <div class="input-group"><label>Full Name</label><input id="new-name" placeholder="e.g. Rahul Sharma" required /></div>
+        <div class="form-row">
+          <div class="input-group"><label>Username</label><input id="new-user" placeholder="login username" required /></div>
+          <div class="input-group"><label>Password</label><input id="new-pass" type="password" placeholder="••••••••" required /></div>
+        </div>
+        <div class="input-group"><label>User ID</label><input id="new-id" placeholder="e.g. S051" required /></div>
+        
+        <div id="student-only-fields">
+          <div class="form-row">
+            <div class="input-group"><label>Room No</label><input id="new-room" placeholder="e.g. 101" /></div>
+            <div class="input-group"><label>Year</label><input id="new-year" placeholder="e.g. 3rd Year" /></div>
+          </div>
+          <div class="input-group"><label>Branch</label><input id="new-branch" placeholder="e.g. CSE" /></div>
+        </div>
+
+        <div class="modal-footer" style="padding:0">
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:12px">Register User 🚀</button>
+        </div>
+      </form>
+    </div>
+  `);
+  // Default show student fields as student is selected by default
+  toggleStudentFields('student');
+}
+
+function toggleStudentFields(role) {
+  const fields = document.getElementById('student-only-fields');
+  if (fields) {
+    fields.style.display = role === 'student' ? 'block' : 'none';
+  }
+}
+
+function handleNewUser(e) {
+  e.preventDefault();
+  const role = document.getElementById('new-role').value;
+  const userData = {
+    name: document.getElementById('new-name').value.trim(),
+    username: document.getElementById('new-user').value.trim().toLowerCase(),
+    password: document.getElementById('new-pass').value.trim(),
+    id: document.getElementById('new-id').value.trim(),
+    role: role
+  };
+  
+  // Add optional student fields
+  if (role === 'student') {
+    userData.room = document.getElementById('new-room').value.trim() || 'N/A';
+    userData.year = document.getElementById('new-year').value.trim() || 'N/A';
+    userData.branch = document.getElementById('new-branch').value.trim() || 'N/A';
+    userData.avatar = userData.name ? userData.name[0].toUpperCase() : 'S';
+    userData.status = 'inside'; // Default for new students
+  }
+
+  if (socket) {
+    socket.emit('ADD_USER', userData);
+    showToast(`User ${userData.name} added!`, 'success');
+  } else {
+    // Fallback if socket is not connected
+    showToast('Real-time connection missing. Adding to mock list.', 'warning');
+    if (role === 'student') Students.push(userData);
+    else RoleUsers[role] = userData;
+  }
+  
+  closeModal();
+  // Use navigateTo to refresh full state correctly
+  setTimeout(() => navigateTo('user-mgmt'), 100);
+}
+
+function openEditUserModal(userId) {
+  const u = (Users.length > 0 ? Users : [...Object.values(RoleUsers), ...Students]).find(x => x.id === userId);
+  if (!u) return;
+  openModal(`
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">✏️ Edit User: ${u.name}</span>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <form onsubmit="handleUpdateUser(event, '${userId}')">
+        <div class="input-group"><label>Full Name</label><input id="edit-name" value="${u.name}" required /></div>
+        <div class="input-group"><label>New Password (leave blank to keep current)</label><input id="edit-pass" type="password" placeholder="••••••••" /></div>
+        <div class="modal-footer"><button type="submit" class="btn btn-success" style="width:100%">Save Changes ✅</button></div>
+      </form>
+    </div>
+  `);
+}
+
+function handleUpdateUser(e, id) {
+  e.preventDefault();
+  const n = document.getElementById('edit-name').value;
+  const p = document.getElementById('edit-pass').value;
+  if (socket) {
+    socket.emit('UPDATE_USER', { id, name: n, password: p || undefined });
+    showToast('User updated!', 'success');
+  }
+  closeModal();
+  renderUserMgmt();
+}
+
+function deleteUser(id) {
+  if (confirm('Delete this user account? This cannot be undone.')) {
+    if (socket) socket.emit('DELETE_USER', id);
+    showToast('User deleted.', 'error');
+    renderUserMgmt();
+  }
+}

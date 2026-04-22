@@ -118,31 +118,27 @@ function renderScanner() {
   content.innerHTML = `
     <div class="grid-2">
       <div class="card">
-        <div class="card-header"><span class="card-title">📷 QR Gate Pass Scanner</span></div>
+        <div class="card-header">
+          <span class="card-title">📷 QR Gate Pass Scanner</span>
+          <button class="btn btn-sm btn-outline" id="toggle-camera-btn" onclick="toggleCamera()">Stop Camera</button>
+        </div>
         <div class="scanner-area">
-          <div class="scanner-box">
-            <div class="scanner-line"></div>
-            <div class="scanner-corner tl"></div>
-            <div class="scanner-corner tr"></div>
-            <div class="scanner-corner bl"></div>
-            <div class="scanner-corner br"></div>
-            <div class="scanner-icon">📷</div>
-          </div>
-          <p style="color:var(--text-secondary);font-size:13px;text-align:center">Position the QR code within the frame to scan</p>
-          <div style="width:100%">
+          <div id="reader" style="width:100%; border-radius: var(--radius-md); overflow: hidden;"></div>
+          <p style="color:var(--text-secondary);font-size:13px;text-align:center;margin-top:10px">Position the QR code within the frame to scan</p>
+          <div style="width:100%; margin-top: 15px;">
             <div class="input-group">
               <label>Or Enter QR Code / Pass ID Manually</label>
-              <input type="text" id="manual-qr" placeholder="e.g., GP001-S001-SECURE or GP001" />
+              <input type="text" id="manual-qr" placeholder="e.g., GP001" />
             </div>
             <div style="display:flex;gap:8px">
-              <button class="btn btn-primary" style="flex:1" onclick="simulateScan()">🔍 Verify Pass</button>
+              <button class="btn btn-primary" style="flex:1" onclick="verifyInput()">🔍 Verify Pass</button>
               <button class="btn btn-outline" onclick="simulateSimple()">Quick Check</button>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="scan-result-card">
         <div class="card-header"><span class="card-title">✅ Scan Result</span></div>
         <div id="scan-result" style="padding:20px">
           <div class="empty-state">
@@ -172,38 +168,122 @@ function renderScanner() {
       </table></div>
     </div>
   `;
+
+  // Start the scanner after rendering
+  setTimeout(() => startScanner(), 100);
 }
 
-function simulateScan() {
+let html5QrCode;
+
+function startScanner() {
+  if (html5QrCode) {
+    html5QrCode.stop().then(() => {
+      initScanner();
+    }).catch(() => {
+      initScanner();
+    });
+  } else {
+    initScanner();
+  }
+}
+
+function initScanner() {
+  html5QrCode = new Html5Qrcode("reader");
+  const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+  
+  html5QrCode.start(
+    { facingMode: "environment" }, 
+    config, 
+    onScanSuccess,
+    onScanFailure
+  ).catch(err => {
+    console.error("Error starting scanner", err);
+    document.getElementById('reader').innerHTML = `
+      <div class="alert alert-error" style="margin:20px">
+        ⚠️ Camera Access Error: ${err.message || 'Please ensure you have granted camera permissions.'}
+      </div>
+    `;
+  });
+}
+
+function toggleCamera() {
+  const btn = document.getElementById('toggle-camera-btn');
+  if (html5QrCode && html5QrCode.isScanning) {
+    html5QrCode.stop().then(() => {
+      btn.textContent = "Start Camera";
+      document.getElementById('reader').style.display = 'none';
+    });
+  } else {
+    startScanner();
+    btn.textContent = "Stop Camera";
+    document.getElementById('reader').style.display = 'block';
+  }
+}
+
+function onScanSuccess(decodedText, decodedResult) {
+  // Pause scanning for a moment
+  html5QrCode.pause();
+  
+  // Clean up the text if it's our specialized format
+  let input = decodedText;
+  if (input.startsWith('CAMPUS-STUDENT:')) {
+    // Extract Student ID
+    input = input.split(':')[1];
+  }
+  
+  document.getElementById('manual-qr').value = input;
+  handleVerification(input);
+  
+  // Resume scanning after 3 seconds
+  setTimeout(() => {
+    if (html5QrCode && html5QrCode.getState() === Html5QrcodeScannerState.PAUSED) {
+      html5QrCode.resume();
+    }
+  }, 3000);
+}
+
+function onScanFailure(error) {
+  // Silent failure is okay for continuous scanning
+}
+
+function verifyInput() {
   const input = document.getElementById('manual-qr').value.trim();
+  handleVerification(input);
+}
+
+function handleVerification(input) {
   if (!input) { showToast('Please enter a pass ID or QR code!', 'warning'); return; }
 
+  // Search logic
   const pass = GatePasses.find(p =>
-    p.qrCode === input || p.id === input.toUpperCase()
+    p.qrCode === input || p.id === input.toUpperCase() || p.studentId === input.toUpperCase()
   );
 
-  if (!pass) {
+  const student = Students.find(s => s.id === input.toUpperCase() || (pass && s.id === pass.studentId));
+
+  if (!pass && !student) {
     document.getElementById('scan-result').innerHTML = `
-      <div class="alert alert-error">❌ Invalid QR code or Pass ID not found!</div>
+      <div class="alert alert-error">❌ Invalid QR code or Student ID not found!</div>
       <div style="text-align:center;padding:20px">
         <div style="font-size:48px;margin-bottom:12px">🚫</div>
         <div style="font-size:16px;font-weight:600;color:var(--accent-red)">ACCESS DENIED</div>
-        <p style="color:var(--text-muted);font-size:13px;margin-top:8px">No valid gate pass found.</p>
+        <p style="color:var(--text-muted);font-size:13px;margin-top:8px">No valid profile or gate pass found.</p>
       </div>
     `;
-    showToast('Invalid QR code!', 'error');
+    showToast('Verification failed!', 'error');
     return;
   }
 
-  const student = Students.find(s => s.id === pass.studentId);
-  const isApproved = pass.status === 'approved';
+  // If we found a student but no active pass, show student info but indicate no valid pass
+  const activePass = pass && pass.status === 'approved' ? pass : null;
+  const isApproved = !!activePass;
   const action = student && student.status === 'inside' ? 'exit' : 'entry';
 
   document.getElementById('scan-result').innerHTML = `
     <div style="background:${isApproved ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)'};border:1px solid ${isApproved ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'};border-radius:var(--radius-md);padding:16px;margin-bottom:12px">
-      <div style="font-size:32px;text-align:center;margin-bottom:8px">${isApproved ? '✅' : '❌'}</div>
-      <div style="font-size:18px;font-weight:700;text-align:center;color:${isApproved ? 'var(--accent-green)' : 'var(--accent-red)'}">${isApproved ? 'ACCESS GRANTED' : 'ACCESS DENIED'}</div>
-      <div style="font-size:12px;text-align:center;color:var(--text-muted);margin-top:4px">Pass is ${pass.status}</div>
+      <div style="font-size:32px;text-align:center;margin-bottom:8px">${isApproved ? '✅' : 'ℹ️'}</div>
+      <div style="font-size:18px;font-weight:700;text-align:center;color:${isApproved ? 'var(--accent-green)' : 'var(--accent-orange)'}">${isApproved ? 'ACCESS GRANTED' : student ? 'STUDENT IDENTIFIED' : 'ACCESS DENIED'}</div>
+      <div style="font-size:12px;text-align:center;color:var(--text-muted);margin-top:4px">${isApproved ? 'Pass Approved' : student ? 'No active gate pass found' : 'Invalid ID'}</div>
     </div>
     ${student ? `
     <div style="border:1px solid var(--border-color);border-radius:var(--radius-md);padding:14px">
@@ -215,21 +295,21 @@ function simulateScan() {
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
-        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Pass ID:</span><br/><code style="color:var(--accent-primary)">${pass.id}</code></div>
-        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Type:</span><br/>${pass.type}</div>
-        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Valid Till:</span><br/>${pass.to}</div>
-        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Destination:</span><br/>${pass.destination}</div>
+        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Pass ID:</span><br/><code style="color:var(--accent-primary)">${activePass ? activePass.id : 'N/A'}</code></div>
+        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Type:</span><br/>${activePass ? activePass.type : 'N/A'}</div>
+        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Valid Till:</span><br/>${activePass ? activePass.to : 'N/A'}</div>
+        <div style="padding:8px;background:var(--bg-card);border-radius:6px"><span style="color:var(--text-muted)">Status:</span><br/>${student.status.toUpperCase()}</div>
       </div>
-      ${isApproved ? `
       <div style="display:flex;gap:8px;margin-top:12px">
-        <button class="btn btn-success" style="flex:1" onclick="recordScan('${student.id}', '${pass.id}', 'entry')">⬅️ Record ENTRY</button>
-        <button class="btn btn-danger" style="flex:1" onclick="recordScan('${student.id}', '${pass.id}', 'exit')">➡️ Record EXIT</button>
-      </div>` : ''}
+        <button class="btn btn-success" style="flex:1" onclick="recordScan('${student.id}', '${activePass ? activePass.id : 'STUDENT_ID'}', 'entry')">⬅️ Record ENTRY</button>
+        <button class="btn btn-danger" style="flex:1" onclick="recordScan('${student.id}', '${activePass ? activePass.id : 'STUDENT_ID'}', 'exit')">➡️ Record EXIT</button>
+      </div>
     </div>` : ''}
   `;
 
   if (isApproved) showToast('QR verified! Student: ' + (student ? student.name : pass.studentName), 'success');
-  else showToast('Pass status: ' + pass.status + '. Access denied.', 'error');
+  else if (student) showToast('Student identified: ' + student.name, 'info');
+  else showToast('Access denied.', 'error');
 }
 
 function simulateSimple() {
@@ -243,13 +323,22 @@ function simulateSimple() {
 
 function recordScan(studentId, passId, type) {
   const student = Students.find(s => s.id === studentId);
-  if (student) student.status = type === 'entry' ? 'inside' : 'outside';
   const newLog = {
-    id: `L${String(EntryExitLogs.length + 1).padStart(3,'0')}`,
+    id: `L${Date.now().toString().slice(-4)}`,
     studentId, studentName: student ? student.name : 'Unknown',
-    passId, time: new Date().toLocaleString('en-IN'), type, guard: 'Security Guard'
+    passId, 
+    time: new Date().toLocaleString('en-IN'), 
+    type, 
+    guard: 'Security Guard'
   };
-  EntryExitLogs.unshift(newLog);
+
+  if (socket) {
+    socket.emit('SECURITY_LOG', newLog);
+  } else {
+    if (student) student.status = type === 'entry' ? 'inside' : 'outside';
+    EntryExitLogs.unshift(newLog);
+  }
+
   showToast(`${type === 'entry' ? 'Entry' : 'Exit'} recorded for ${student ? student.name : studentId}!`, 'success');
   navigateTo('scanner');
 }

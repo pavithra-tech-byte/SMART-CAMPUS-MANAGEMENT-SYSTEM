@@ -790,21 +790,56 @@ tbody tr:last-child td { border-bottom: none; }
 @media (max-width: 1024px) {
   .grid-2 { grid-template-columns: 1fr; }
 }
+
 @media (max-width: 768px) {
-  .sidebar { transform: translateX(-100%); }
+  .sidebar { transform: translateX(-100%); width: 100%; max-width: 280px; }
   .sidebar.mobile-open { transform: translateX(0); }
   .main-content { margin-left: 0 !important; }
   .mobile-menu-btn { display: block; }
-  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
   .meal-booking-grid { grid-template-columns: 1fr 1fr; }
   .form-row { grid-template-columns: 1fr; }
   .role-selector { grid-template-columns: repeat(3, 1fr); }
-  .page-content { padding: 16px; }
-  .login-card { padding: 32px 24px; margin: 16px; }
+  .page-content { padding: 12px; padding-bottom: 80px; }
+  .login-card { padding: 32px 20px; width: 100%; border-radius: 0; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
   .grid-3 { grid-template-columns: 1fr 1fr; }
+  
+  /* Floating Bottom Nav for App feel */
+  .mobile-nav-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: 64px; background: rgba(13,21,38,0.95);
+    backdrop-filter: blur(15px);
+    border-top: 1px solid var(--border-color);
+    display: flex; justify-content: space-around; align-items: center;
+    z-index: 1000;
+  }
 }
+
 @media (max-width: 480px) {
   .stats-grid, .grid-3 { grid-template-columns: 1fr; }
   .meal-booking-grid { grid-template-columns: 1fr; }
   .role-selector { grid-template-columns: 1fr 1fr; }
+}
+
+/* Animations */
+.page-animate {
+  animation: pageIn 0.4s ease-out;
+}
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Toast Positioning */
+.toast-container {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 9999;
+}
+@media (max-width: 768px) {
+  .toast-container { top: auto; bottom: 80px; left: 16px; right: 16px; }
 }
